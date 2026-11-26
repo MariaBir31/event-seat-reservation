@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../logic.js');
+
+const TODAY = '2026-11-26';
+const req = (o) => Object.assign({ today: TODAY, eventId: 'E1', studentCode: 'S1001', seats: '1' }, o);
+
+test('T1 normal reservation succeeds and lowers remaining seats', () => {
+  const { result, state } = L.reserve(L.createInitialState(), req({}));
+  assert.equal(result.code, 'RESERVED');
+  assert.equal(result.remaining, 1);
+  assert.equal(state.events[0].registered, 19);
+});
+
+test('T2 boundary: reserving exactly the remaining seats succeeds', () => {
+  const { result } = L.reserve(L.createInitialState(), req({ seats: '2' }));
+  assert.equal(result.code, 'RESERVED');
+  assert.equal(result.remaining, 0);
+});
+
+test('T3 more seats than remaining is rejected', () => {
+  const { result } = L.reserve(L.createInitialState(), req({ seats: '3' }));
+  assert.equal(result.code, 'NOT_ENOUGH_SEATS');
+});
+
+test('T4 boundary: 0 seats is invalid', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ seats: '0' })).result.code, 'INVALID_SEATS');
+});
+
+test('T5 boundary: 4 seats is too many', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ seats: '4' })).result.code, 'TOO_MANY_SEATS');
+});
+
+test('T6 malformed student code (HTML) is rejected', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ studentCode: '<b>S1</b>' })).result.code, 'INVALID_STUDENT_CODE');
+});
+
+test('T7 deadline passed is rejected', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ eventId: 'E3' })).result.code, 'DEADLINE_PASSED');
+});
+
+test('T8 repeated reservation by the same student is rejected and changes nothing', () => {
+  const first = L.reserve(L.createInitialState(), req({}));
+  const second = L.reserve(first.state, req({}));
+  assert.equal(second.result.code, 'DUPLICATE');
+  assert.equal(second.state, first.state);
+  assert.equal(second.state.events[0].registered, 19);
+});
+
+test('T9 full event is rejected', () => {
+  assert.equal(L.reserve(L.crea
