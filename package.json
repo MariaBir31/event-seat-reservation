@@ -1,0 +1,10 @@
+{
+  "name": "event-seat-reservation",
+  "version": "1.0.0",
+  "description": "Assignment #06 code-based implementation: student event seat reservation (fictional data).",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/logic.test.js"
+  },
+  "license": "MIT"
+}
