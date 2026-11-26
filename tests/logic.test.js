@@ -48,7 +48,7 @@ test('T8 repeated reservation by the same student is rejected and changes nothin
 });
 
 test('T9 full event is rejected', () => {
-    assert.equal(L.reserve(L.createInitialState(), req({ eventId: 'E2' })).result.code, 'NOT_ENOUGH_SEATS');
+  assert.equal(L.reserve(L.createInitialState(), req({ eventId: 'E2' })).result.code, 'NOT_ENOUGH_SEATS');
 });
 
 test('T10 failed requests never mutate the input state', () => {
@@ -63,4 +63,27 @@ test('sample data is copied, not shared', () => {
   const s = L.createInitialState();
   L.reserve(s, req({}));
   assert.equal(L.SAMPLE_EVENTS[0].registered, 18);
+});
+
+// ---- Regression tests added after the agentic code review ----
+test('R1 impossible calendar date 2026-02-30 is rejected', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ today: '2026-02-30' })).result.code, 'INVALID_DATE');
+});
+
+test('R2 impossible date 2026-00-00 cannot bypass the deadline rule', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ today: '2026-00-00', eventId: 'E3' })).result.code, 'INVALID_DATE');
+});
+
+test('R3 boundary: reserving on the deadline day itself is allowed', () => {
+  assert.equal(L.reserve(L.createInitialState(), req({ today: '2026-12-03' })).result.code, 'RESERVED');
+});
+
+test('R4 missing request returns INVALID_REQUEST instead of throwing', () => {
+  assert.equal(L.validateRequest(null).code, 'INVALID_REQUEST');
+  assert.equal(L.reserve(L.createInitialState(), undefined).result.code, 'INVALID_REQUEST');
+});
+
+test('R5 broken state returns INVALID_STATE instead of throwing', () => {
+  assert.equal(L.reserve(null, req({})).result.code, 'INVALID_STATE');
+  assert.equal(L.reserve({}, req({})).result.code, 'INVALID_STATE');
 });
