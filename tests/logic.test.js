@@ -48,4 +48,19 @@ test('T8 repeated reservation by the same student is rejected and changes nothin
 });
 
 test('T9 full event is rejected', () => {
-  assert.equal(L.reserve(L.crea
+    assert.equal(L.reserve(L.createInitialState(), req({ eventId: 'E2' })).result.code, 'NOT_ENOUGH_SEATS');
+});
+
+test('T10 failed requests never mutate the input state', () => {
+  const s = L.createInitialState();
+  const snapshot = JSON.stringify(s);
+  L.reserve(s, req({ seats: '9' }));
+  L.reserve(s, req({ eventId: 'E2' }));
+  assert.equal(JSON.stringify(s), snapshot);
+});
+
+test('sample data is copied, not shared', () => {
+  const s = L.createInitialState();
+  L.reserve(s, req({}));
+  assert.equal(L.SAMPLE_EVENTS[0].registered, 18);
+});
