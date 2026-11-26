@@ -25,7 +25,20 @@
   }
 
   // ---------- Input validation ----------
+  // Fix 1 (review finding F1): the regex alone accepted impossible dates such as
+  // 2026-02-30 or 2026-00-00, and 2026-00-00 even bypassed the deadline rule.
+  function isRealDate(text) {
+    if (!DATE_PATTERN.test(text)) return false;
+    var y = Number(text.slice(0, 4)), m = Number(text.slice(5, 7)), d = Number(text.slice(8, 10));
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+
   function validateRequest(request) {
+    // Fix 2 (review finding F2): a missing request returns a validation error instead of throwing.
+    if (!request || typeof request !== 'object') {
+      return { ok: false, code: 'INVALID_REQUEST', message: 'Request data is missing.' };
+    }
     var code = String(request.studentCode == null ? '' : request.studentCode).trim();
     if (!STUDENT_CODE_PATTERN.test(code)) {
       return { ok: false, code: 'INVALID_STUDENT_CODE', message: 'Student code must look like S1234 (S + 4 digits).' };
@@ -39,8 +52,8 @@
       return { ok: false, code: 'TOO_MANY_SEATS', message: 'You can reserve at most ' + MAX_SEATS_PER_REQUEST + ' seats per request.' };
     }
     var today = String(request.today == null ? '' : request.today).trim();
-    if (!DATE_PATTERN.test(today)) {
-      return { ok: false, code: 'INVALID_DATE', message: 'Today must be a date in YYYY-MM-DD format.' };
+    if (!isRealDate(today)) {
+      return { ok: false, code: 'INVALID_DATE', message: 'Today must be a real calendar date in YYYY-MM-DD format.' };
     }
     return { ok: true, value: { studentCode: code, seats: seats, eventId: request.eventId, today: today } };
   }
@@ -55,6 +68,10 @@
    * The input state is never mutated; a new state is returned only on success.
    */
   function reserve(state, request) {
+    // Fix 2 (review finding F3): a broken state returns a structured failure instead of throwing.
+    if (!state || !Array.isArray(state.events) || !Array.isArray(state.reservations)) {
+      return { result: failure('INVALID_STATE', 'Event data is not available. Please reset the sample data.'), state: state };
+    }
     var v = validateRequest(request);
     if (!v.ok) return { result: failure(v.code, v.message), state: state };
     var req = v.value;
@@ -99,6 +116,7 @@
     MAX_SEATS_PER_REQUEST: MAX_SEATS_PER_REQUEST,
     SAMPLE_EVENTS: SAMPLE_EVENTS,
     createInitialState: createInitialState,
+    isRealDate: isRealDate,
     validateRequest: validateRequest,
     remainingSeats: remainingSeats,
     reserve: reserve
